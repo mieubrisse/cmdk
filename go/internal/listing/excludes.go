@@ -24,6 +24,11 @@ var commonExcludeDirNames = []string{
 	".terraform",
 }
 
+// alwaysExcludeDirNames are excluded even when gitignored files are shown: git's own data isn't gitignored files.
+var alwaysExcludeDirNames = []string{
+	".git",
+}
+
 // homeExcludeDirNames are directories excluded only when listing from $HOME.
 var homeExcludeDirNames = []string{
 	"Applications",

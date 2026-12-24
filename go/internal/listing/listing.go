@@ -21,7 +21,9 @@ const (
 
 // ListFiles writes file listings to the given writer, matching the behavior of list-files.sh.
 // The output includes ANSI color codes from fd and should be passed directly to fzf.
-func ListFiles(w io.Writer, mode Mode) error {
+// Showing gitignored files also shows what is in the current directory's common excludes (node_modules, dist, ...), since
+// those are where most gitignored files are. HOME keeps its excludes: listing every node_modules in it would take too long.
+func ListFiles(w io.Writer, mode Mode, shouldShowGitignored bool) error {
 	homeDirpath := os.Getenv("HOME")
 	pwd, err := os.Getwd()
 	if err != nil {
@@ -30,15 +32,20 @@ func ListFiles(w io.Writer, mode Mode) error {
 
 	inHome := pwd == homeDirpath
 
+	pwdExcludeDirNames := commonExcludeDirNames
+	if shouldShowGitignored && !inHome {
+		pwdExcludeDirNames = alwaysExcludeDirNames
+	}
+
 	// --------------- Current directory listing ---------------
-	fdArgs := buildFdBaseArgs()
+	fdArgs := buildFdBaseArgs(shouldShowGitignored)
 	fdArgs = append(fdArgs, "--strip-cwd-prefix")
 
 	if mode == ModePWD {
 		fdArgs = append(fdArgs, "--max-depth", "1")
 	}
 
-	fdArgs = appendExcludes(fdArgs, commonExcludeDirNames)
+	fdArgs = appendExcludes(fdArgs, pwdExcludeDirNames)
 	if inHome {
 		fdArgs = appendExcludes(fdArgs, homeExcludeDirNames)
 	}
@@ -51,7 +58,7 @@ func ListFiles(w io.Writer, mode Mode) error {
 
 	// Add back excluded directories that exist at depth 1 in PWD.
 	// These were excluded from fd results but we still want the directory entry itself.
-	addBackExcludedDirs(w, pwd, pwd, commonExcludeDirNames)
+	addBackExcludedDirs(w, pwd, pwd, pwdExcludeDirNames)
 	if inHome {
 		addBackExcludedDirs(w, pwd, pwd, homeExcludeDirNames)
 	}
@@ -60,7 +67,7 @@ func ListFiles(w io.Writer, mode Mode) error {
 	if mode == ModeSystem {
 		// List HOME if we're not already there
 		if !inHome {
-			homeFdArgs := buildFdBaseArgs()
+			homeFdArgs := buildFdBaseArgs(shouldShowGitignored)
 			homeFdArgs = appendExcludes(homeFdArgs, homeExcludeDirNames)
 			homeFdArgs = appendExcludes(homeFdArgs, commonExcludeDirNames)
 			homeFdArgs = append(homeFdArgs, ".", homeDirpath)
@@ -79,7 +86,7 @@ func ListFiles(w io.Writer, mode Mode) error {
 		fmt.Fprintln(w, "/")
 
 		// One level of root
-		rootFdArgs := buildFdBaseArgs()
+		rootFdArgs := buildFdBaseArgs(shouldShowGitignored)
 		rootFdArgs = append(rootFdArgs, "--exact-depth", "1", ".", "/")
 		if err := runFd(w, rootFdArgs); err != nil {
 			return stacktrace.Propagate(err, "failed to list root directory")
@@ -93,8 +100,13 @@ func ListFiles(w io.Writer, mode Mode) error {
 	return nil
 }
 
-func buildFdBaseArgs() []string {
-	return []string{"--follow", "--hidden", "--color=always"}
+func buildFdBaseArgs(shouldShowGitignored bool) []string {
+	args := []string{"--follow", "--hidden", "--color=always"}
+	if shouldShowGitignored {
+		// Not --no-ignore: a .ignore or .fdignore file is the user telling fd itself what to hide
+		args = append(args, "--no-ignore-vcs")
+	}
+	return args
 }
 
 func appendExcludes(args []string, excludes []string) []string {

@@ -83,6 +83,12 @@ Press ⌘-k (or type `cmdk`) and...
 - `ENTER` to select the result
 - `TAB` to select multiple items before `ENTER`
 - `Ctrl-u` to clear the selection
+- `Ctrl-t` to show or hide gitignored files
+- `Ctrl-g` to switch between all files and only the files changed in git (modified, staged, or untracked)
+
+> The line above the search box shows which of the two toggles are on. Both start off each time you open cmdk, and each cmdk window has its own. Flipping one clears anything you'd selected with `TAB`.
+
+> `Ctrl-t` also shows what's inside directories like `node_modules` and `dist` in the current directory. `Ctrl-g` covers the whole repo, or just the current directory with `-o` or `-s`; it leaves out deleted files, and gitignored files never count as changed. If you're used to `Ctrl-g` closing fzf, use `ESC` or `Ctrl-c` in cmdk.
 
 > Some directories like `Library`, `/`, and `.git` are full of stuff you don't typically need to browse, so their contents are excluded. To get into them, first ⌘-k to the directory itself, then ⌘-k again to see its contents.
 
@@ -105,6 +111,7 @@ brew install bat tiv poppler   # optional: text, image, and PDF previews
 ```sh
 cd go/
 make build    # produces ./cmdk
+make test     # runs the tests
 make clean    # removes the binary
 ```
 

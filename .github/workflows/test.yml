@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'go/**'
+      - '.github/workflows/test.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'go/**'
+      - '.github/workflows/test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    name: Go tests
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      # Ubuntu's package names the binary fdfind
+      - name: Install fd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fd-find
+          sudo ln -s "$(command -v fdfind)" /usr/local/bin/fd
+
+      - run: go vet ./...
+
+      - run: go test ./...
