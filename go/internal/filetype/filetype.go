@@ -21,17 +21,24 @@ type FileType struct {
 	IsText bool
 }
 
+// Detect follows symlinks, so a link to a text file is a text file.
 func Detect(path string) (FileType, error) {
-	cmd := exec.Command("file", "-b", "--mime", path)
+	cmd := exec.Command("file", "-b", "-L", "--mime", path)
 	output, err := cmd.Output()
 	if err != nil {
 		return FileType{}, stacktrace.Propagate(err, "'file' command failed for '%s'", path)
 	}
 
-	// The output looks like "application/javascript; charset=us-ascii"
-	mimeType, charset, hasCharset := strings.Cut(strings.TrimSpace(string(output)), "; charset=")
+	return parseFileOutput(string(output)), nil
+}
+
+// parseFileOutput reads output like "application/javascript; charset=us-ascii". Only the first line counts: a macOS
+// universal binary can get a line for each architecture too.
+func parseFileOutput(output string) FileType {
+	firstLine, _, _ := strings.Cut(output, "\n")
+	mimeType, charset, hasCharset := strings.Cut(strings.TrimSpace(firstLine), "; charset=")
 	isText := strings.HasPrefix(mimeType, "text/") ||
 		mimeType == emptyFileMimeType ||
 		(hasCharset && charset != binaryCharset)
-	return FileType{MimeType: mimeType, IsText: isText}, nil
+	return FileType{MimeType: mimeType, IsText: isText}
 }

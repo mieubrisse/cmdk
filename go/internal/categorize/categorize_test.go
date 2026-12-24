@@ -37,6 +37,20 @@ func TestCategorizeFiles(t *testing.T) {
 	requireCategory(t, t.TempDir(), CategoryDirectory)
 }
 
+func TestSymlinksAreCategorizedByTheirTarget(t *testing.T) {
+	dirpath := t.TempDir()
+	textFilePath := filepath.Join(dirpath, "notes.txt")
+	require.NoError(t, os.WriteFile(textFilePath, []byte("some words\n"), 0o644))
+
+	linkToFilePath := filepath.Join(dirpath, "link-to-file")
+	require.NoError(t, os.Symlink("notes.txt", linkToFilePath))
+	requireCategory(t, linkToFilePath, CategoryTextFile)
+
+	linkToDirPath := filepath.Join(dirpath, "link-to-dir")
+	require.NoError(t, os.Symlink(dirpath, linkToDirPath))
+	requireCategory(t, linkToDirPath, CategoryDirectory)
+}
+
 func requireCategory(t *testing.T, path string, expected Category) {
 	t.Helper()
 	categorized, err := CategorizeFiles([]string{path})
