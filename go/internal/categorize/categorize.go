@@ -2,10 +2,10 @@ package categorize
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/mieubrisse/cmdk/internal/filetype"
 	"github.com/mieubrisse/stacktrace"
 )
 
@@ -55,39 +55,28 @@ func categorizeOne(path string, homeDirpath string) (CategorizedFile, error) {
 		return CategorizedFile{Path: path, Category: CategoryOpenTarget}, nil
 	}
 
-	mimeType, err := detectMimeType(path)
+	detected, err := filetype.Detect(path)
 	if err != nil {
-		return CategorizedFile{}, stacktrace.Propagate(err, "failed to detect MIME type for '%s'", path)
+		return CategorizedFile{}, stacktrace.Propagate(err, "failed to detect the file type of '%s'", path)
 	}
 
-	category := categorizeMimeType(mimeType)
+	category := categorizeFileType(detected)
 	return CategorizedFile{Path: path, Category: category}, nil
 }
 
-func categorizeMimeType(mimeType string) Category {
+func categorizeFileType(detected filetype.FileType) Category {
 	switch {
-	case strings.HasPrefix(mimeType, "text/"):
-		return CategoryTextFile
-	case mimeType == "application/json":
-		return CategoryTextFile
-	case mimeType == "inode/directory":
+	case detected.MimeType == "inode/directory":
 		return CategoryDirectory
-	case mimeType == "application/pdf":
+	case detected.MimeType == "application/pdf":
 		return CategoryOpenTarget
-	case mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+	case detected.MimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
 		return CategoryOpenTarget
-	case strings.HasPrefix(mimeType, "image/"):
+	case strings.HasPrefix(detected.MimeType, "image/"):
 		return CategoryOpenTarget
+	case detected.IsText:
+		return CategoryTextFile
 	default:
 		return CategoryIgnored
 	}
-}
-
-func detectMimeType(path string) (string, error) {
-	cmd := exec.Command("file", "-b", "--mime-type", path)
-	output, err := cmd.Output()
-	if err != nil {
-		return "", stacktrace.Propagate(err, "'file' command failed for '%s'", path)
-	}
-	return strings.TrimSpace(string(output)), nil
 }
