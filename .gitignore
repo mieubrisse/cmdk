@@ -23,3 +23,9 @@ go.work.sum
 
 # env file
 .env
+
+# Left in a checkout by Beads, the retired tracker
+.beads/
+.dolt/
+*.db
+.beads-credential-key
