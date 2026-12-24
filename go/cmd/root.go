@@ -10,6 +10,7 @@ import (
 
 	"github.com/mieubrisse/cmdk/internal/categorize"
 	"github.com/mieubrisse/cmdk/internal/platform"
+	"github.com/mieubrisse/cmdk/internal/toggles"
 	"github.com/mieubrisse/stacktrace"
 	"github.com/spf13/cobra"
 )
@@ -67,17 +68,37 @@ func runCmdk(command *cobra.Command, args []string) error {
 
 	quotedExe := shellQuote(exeFilepath)
 
+	toggleState, err := toggles.New()
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to set up the toggles")
+	}
+	defer func() {
+		if err := toggleState.Remove(); err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+		}
+	}()
+	quotedTogglesDir := shellQuote(toggleState.Dirpath())
+	listFilesCommand := fmt.Sprintf("%s list-files%s --%s %s", quotedExe, flagStr, togglesDirFlagName, quotedTogglesDir)
+	buildToggleBinding := func(key string, toggle toggles.Toggle) string {
+		// The flip is a separate, blocking action: a second keypress kills a reload that is still running, and would
+		// lose a flip made there.
+		return fmt.Sprintf("--bind=%s:execute-silent(%s toggle %s %s)+reload(%s)", key, quotedExe, quotedTogglesDir, toggle, listFilesCommand)
+	}
+
 	// Launch fzf with our list-files command as the default source
 	fzfCmd := exec.Command("fzf",
 		"-m",
 		"--ansi",
 		"--bind=change:top",
+		buildToggleBinding("ctrl-t", toggles.ShowGitignored),
+		buildToggleBinding("ctrl-g", toggles.GitChangedOnly),
+		"--header-lines=1", // list-files prints the state of the toggles as its first line
 		"--scheme=path",
 		fmt.Sprintf("--preview=%s preview {}", quotedExe),
 	)
 
 	fzfCmd.Env = append(os.Environ(),
-		fmt.Sprintf("FZF_DEFAULT_COMMAND=%s list-files%s", quotedExe, flagStr),
+		fmt.Sprintf("FZF_DEFAULT_COMMAND=%s", listFilesCommand),
 	)
 	fzfCmd.Stdin = os.Stdin
 	fzfCmd.Stderr = os.Stderr

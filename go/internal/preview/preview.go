@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/mieubrisse/stacktrace"
+	"github.com/mieubrisse/cmdk/internal/filetype"
 )
 
 // Preview generates a preview for the given path and writes it to stdout.
@@ -17,7 +17,7 @@ func Preview(path string) error {
 		return runCommand("ls", "--color=always", os.Getenv("HOME"))
 	}
 
-	mimeType, err := detectMimeType(path)
+	detected, err := filetype.Detect(path)
 	if err != nil {
 		if _, lookErr := exec.LookPath("file"); lookErr != nil {
 			fmt.Fprintln(os.Stdout, "Preview requires the 'file' command, which was not found.\nInstall Xcode command-line tools: xcode-select --install")
@@ -27,9 +27,8 @@ func Preview(path string) error {
 		return nil
 	}
 
+	mimeType := detected.MimeType
 	switch {
-	case strings.HasPrefix(mimeType, "text/"), mimeType == "application/json":
-		return previewText(path)
 	case mimeType == "inode/directory":
 		return previewDirectory(path)
 	case strings.HasPrefix(mimeType, "image/"):
@@ -38,6 +37,8 @@ func Preview(path string) error {
 		return previewZip(path)
 	case mimeType == "application/pdf":
 		return previewPDF(path)
+	case detected.IsText:
+		return previewText(path)
 	default:
 		fmt.Fprintf(os.Stdout, "No preview available (type: %s)\n", mimeType)
 		return nil
@@ -89,15 +90,6 @@ func previewPDF(path string) error {
 	}
 	fmt.Fprintln(os.Stdout, "PDF preview not available.\nInstall poppler for PDF text extraction: brew install poppler")
 	return nil
-}
-
-func detectMimeType(path string) (string, error) {
-	cmd := exec.Command("file", "-b", "--mime-type", path)
-	output, err := cmd.Output()
-	if err != nil {
-		return "", stacktrace.Propagate(err, "'file' command failed for '%s'", path)
-	}
-	return strings.TrimSpace(string(output)), nil
 }
 
 func runCommand(name string, args ...string) error {
