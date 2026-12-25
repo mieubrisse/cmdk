@@ -7,14 +7,16 @@ import (
 	"strings"
 
 	"github.com/mieubrisse/cmdk/internal/filetype"
+	"github.com/mieubrisse/cmdk/internal/selection"
+	"github.com/mieubrisse/stacktrace"
 )
 
 // Preview generates a preview for the given path and writes it to stdout.
 // This replaces preview.sh and is called by the hidden `cmdk preview` subcommand.
-func Preview(path string) error {
-	// Special case: HOME literal
-	if path == "HOME" {
-		return runCommand("ls", "--color=always", os.Getenv("HOME"))
+func Preview(listedPath string) error {
+	path, err := selection.Resolve(listedPath)
+	if err != nil {
+		return stacktrace.Propagate(err, "failed to resolve '%s'", listedPath)
 	}
 
 	detected, err := filetype.Detect(path)
