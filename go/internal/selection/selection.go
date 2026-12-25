@@ -26,7 +26,15 @@ func Resolve(listedPath string) (string, error) {
 	if err != nil {
 		return "", stacktrace.Propagate(err, "failed to get working directory")
 	}
-	// Not filepath.Join: it drops each ".." along with the name before it, which gives the wrong file when that name is a
-	// symlink
+	if strings.HasPrefix(listedPath, "../") {
+		// `cd` in zsh and fish drops each ".." along with the name before it, which leads elsewhere when that name is a
+		// symlink. A plain ".." stays as it is: like `cd ..`, it goes to the directory the symlink is in.
+		pwd, err = filepath.EvalSymlinks(pwd)
+		if err != nil {
+			return "", stacktrace.Propagate(err, "failed to resolve symlinks in the working directory")
+		}
+	}
+	// Not filepath.Join, which drops the slash that ends a directory: bash's `read` needs it to keep a "|" at the end of
+	// the name
 	return strings.TrimSuffix(pwd, "/") + "/" + listedPath, nil
 }
