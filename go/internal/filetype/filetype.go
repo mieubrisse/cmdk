@@ -2,6 +2,7 @@
 package filetype
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 
@@ -29,7 +30,12 @@ func Detect(path string) (FileType, error) {
 		return FileType{}, stacktrace.Propagate(err, "'file' command failed for '%s'", path)
 	}
 
-	return parseFileOutput(string(output)), nil
+	detected := parseFileOutput(string(output))
+	// `file` calls every one-byte file binary, but one is far likelier to be a digit someone saved than a program
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Size() == 1 {
+		detected.IsText = true
+	}
+	return detected, nil
 }
 
 // parseFileOutput reads output like "application/javascript; charset=us-ascii". Only the first line counts: a macOS

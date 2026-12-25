@@ -6,7 +6,7 @@ function cmdk
         return 1
     end
 
-    set response_parts (string split "|" $result)
+    set response_parts (string split -m 1 "|" $result)
     set text_files_filepath $response_parts[1]
     set dir_to_cd $response_parts[2]
 
