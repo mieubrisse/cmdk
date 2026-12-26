@@ -94,7 +94,7 @@ func runCmdk(command *cobra.Command, args []string) error {
 		buildToggleBinding("ctrl-g", toggles.GitChangedOnly),
 		"--header-lines=1", // list-files prints the state of the toggles as its first line
 		"--scheme=path",
-		fmt.Sprintf("--preview=%s preview {}", quotedExe),
+		fmt.Sprintf("--preview=%s preview -- {}", quotedExe),
 	)
 
 	fzfCmd.Env = append(os.Environ(),
@@ -187,10 +187,11 @@ func stripANSI(s string) string {
 }
 
 func parseSelections(output string) []string {
-	lines := strings.Split(strings.TrimSpace(output), "\n")
+	lines := strings.Split(output, "\n")
 	var selections []string
 	for _, line := range lines {
-		cleaned := strings.TrimSpace(stripANSI(line))
+		// Spaces stay, since a file name can start or end with them
+		cleaned := stripANSI(line)
 		if cleaned != "" {
 			selections = append(selections, cleaned)
 		}

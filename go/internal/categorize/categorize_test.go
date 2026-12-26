@@ -20,6 +20,7 @@ func TestCategorizeFiles(t *testing.T) {
 		{"script.js", "const a = require('x');\nmodule.exports = a;\n", CategoryTextFile},
 		{"module.ts", "export const x: number = 1;\n", CategoryTextFile},
 		{"empty.py", "", CategoryTextFile},
+		{"one-byte", "7", CategoryTextFile},
 		{"document.pdf", "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", CategoryOpenTarget},
 		{"image.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, CategoryOpenTarget},
 		{"slides.key", "PK\x03\x04", CategoryOpenTarget},

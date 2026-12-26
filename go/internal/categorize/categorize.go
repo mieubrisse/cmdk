@@ -1,11 +1,11 @@
 package categorize
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/mieubrisse/cmdk/internal/filetype"
+	"github.com/mieubrisse/cmdk/internal/selection"
 	"github.com/mieubrisse/stacktrace"
 )
 
@@ -28,11 +28,10 @@ type CategorizedFile struct {
 // CategorizeFiles determines what action to take for each selected path.
 // This replicates the categorization logic in cmdk-core.sh (lines 33-67).
 func CategorizeFiles(paths []string) ([]CategorizedFile, error) {
-	homeDirpath := os.Getenv("HOME")
 	results := make([]CategorizedFile, 0, len(paths))
 
 	for _, path := range paths {
-		categorized, err := categorizeOne(path, homeDirpath)
+		categorized, err := categorizeOne(path)
 		if err != nil {
 			return nil, stacktrace.Propagate(err, "failed to categorize '%s'", path)
 		}
@@ -42,11 +41,10 @@ func CategorizeFiles(paths []string) ([]CategorizedFile, error) {
 	return results, nil
 }
 
-func categorizeOne(path string, homeDirpath string) (CategorizedFile, error) {
-	// Special case: "HOME" literal resolves to the home directory.
-	// The shell version does: dirs+=("${HOME}")
-	if path == "HOME" {
-		return CategorizedFile{Path: homeDirpath, Category: CategoryDirectory}, nil
+func categorizeOne(listedPath string) (CategorizedFile, error) {
+	path, err := selection.Resolve(listedPath)
+	if err != nil {
+		return CategorizedFile{}, stacktrace.Propagate(err, "failed to resolve '%s'", listedPath)
 	}
 
 	// .key files are Keynote presentations whose MIME type is application/zip,
