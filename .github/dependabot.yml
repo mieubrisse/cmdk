@@ -1,0 +1,16 @@
+version: 2
+
+updates:
+  # The workflows pin each action to a commit SHA, which never moves on its own.
+  # This is what proposes the next one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: quarterly
+    # Leaves time for a hijacked release to be found out before it is proposed
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"
