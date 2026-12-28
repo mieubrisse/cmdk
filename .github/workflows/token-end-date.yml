@@ -1,0 +1,23 @@
+# Throwaway for Linear KEV-2609: prints when this repo's Homebrew tap token ends. Never merge; the branch is deleted after one run.
+name: Token end date (KEV-2609, throwaway)
+on:
+  push:
+    branches: [kev-2609-token-end-date]
+permissions: {}
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask GitHub when the token ends
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAP_TOKEN" ] || { echo "RESULT secret is empty"; exit 1; }
+          case "$TAP_TOKEN" in github_pat_*) kind=fine-grained;; ghp_*) kind=classic;; *) kind=other;; esac
+          printf 'header = "Authorization: Bearer %s"\n' "$TAP_TOKEN" |
+            curl -sS --max-time 30 --config - -o /dev/null -D headers https://api.github.com/repos/mieubrisse/homebrew-cmdk
+          echo "RESULT kind: $kind"
+          echo "RESULT status: $(head -1 headers | tr -d '\r')"
+          echo "RESULT end: $(grep -i '^github-authentication-token-expiration:' headers | tr -d '\r' || echo 'no expiration header')"
