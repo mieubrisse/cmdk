@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Drives the real cmdk in tmux and checks what the screen shows (KEV-2183). Throwaway.
 set -u
+PART=$2
+TMUX_BIN=$(type -P tmux)
+tmux() { "$TMUX_BIN" -L "kev-$PART" "$@" 2>/dev/null </dev/null; }
+trap 'tmux kill-server' EXIT
 W=$(cd "$(mktemp -d)" && pwd -P); REALHOME=$HOME; fails=0; n=0
 ok()   { echo "PASS $*"; }
 bad()  { echo "FAIL $*"; fails=$((fails+1)); echo "----- screen"; scr; echo "-----"; }
@@ -16,7 +20,7 @@ start(){ # shell dir
   case $1 in
     zsh)  tmux new-session -d -s $S -x 180 -y 45 -c "$2" "env HOME=$H ZDOTDIR=$W/rc/zsh zsh -i" ;;
     bash) tmux new-session -d -s $S -x 180 -y 45 -c "$2" "env HOME=$H /bin/bash --rcfile $W/rc/bashrc -i" ;;
-    fish) tmux new-session -d -s $S -x 180 -y 45 -c "$2" "env HOME=$H fish --no-config -i -C 'command cmdk init | source; function fish_prompt; echo \"READY> \"; end'" ;;
+    fish) tmux new-session -d -s $S -x 180 -y 45 -c "$2" "env HOME=$H SHELL=$(type -P fish) fish --no-config -i -C 'command cmdk init | source; function fish_prompt; echo \"READY> \"; end'" ;;
   esac
   wait_for "READY>" || bad "$C: shell did not start"; }
 run()  { tmux send-keys -t "$S" "$1" Enter; wait_for "^T [ ] ignored  ^G [ ] changed" && ok "$C: opens with both toggles off" || bad "$C: header missing after '$1'"; sleep "${2:-1}"; }
@@ -43,7 +47,8 @@ cp /bin/ls "$W/outside/universal"
 echo "== environment"; sw_vers 2>/dev/null; uname -m; fzf --version; fd --version; zsh --version; /bin/bash --version | head -1; fish --version
 echo "== file -b --mime /bin/ls"; file -b --mime /bin/ls | od -c; echo "== with -L"; file -b -L --mime /bin/ls
 
-for sh in zsh bash fish; do
+case $PART in zsh|bash|fish)
+for sh in $PART; do
   C="$sh repo root"; start $sh "$R"; run cmdk
   q secret.log; hasnt "LOG"; key C-t; has "^T [x] ignored"; has "secret.log"; key C-t; has "^T [ ] ignored"
   key C-u; key C-g; has "^G [x] changed"
@@ -59,11 +64,15 @@ for sh in zsh bash fish; do
   q plain.txt; key Enter; has "/plain.txt] says out"; stop
 done
 
+;;
+flags)
 for flag in -o -s; do
   C="zsh cmdk $flag"; start zsh "$R"; run "cmdk $flag"; key C-t; has "secret.log"; key C-g; has "^G [x] changed"; has "modified.txt"
   [ $flag = -o ] && hasnt "inner.txt" || has "sub/inner.txt"; key Escape; has "READY>"; stop
 done
 
+;;
+picks)
 pick() { C="zsh pick: $1"; start zsh "$W/outside"; run cmdk; }
 pick "text file and directory"; q plain.txt; key Tab; q folder; key Tab; key Enter; has "/plain.txt] says out"
 key pwd Enter; has "$W/outside/folder"; stop
@@ -72,9 +81,14 @@ pick "leading dash";  q dash.txt; key Enter; has "/-dash.txt] says dashed"; stop
 pick "one byte";      q onebyte; key Enter; has "/onebyte] says 7"; stop
 pick "universal binary"; q universal; has "universal"; key Enter; has "READY>"; hasnt "OPENED"; stop
 
+;;
+misc)
 C="two windows"; start zsh "$R"; A=$S; run cmdk; start zsh "$R"; B=$S; run cmdk; key C-t; has "^T [x] ignored"; S=$A; hasnt "[x]"; stop; S=$B; stop
-C="real vim"; start zsh "$R"; key "unset EDITOR" Enter; run cmdk; key C-g; has "^G [x] changed"; q staged; key Enter; has '"staged.txt"'; stop
+C="real vim"; start zsh "$R"; key "unset EDITOR" Enter; run cmdk; key C-g; has "^G [x] changed"; q staged; key Enter; has 'staged.txt" 1L'; stop
 C="double press"; start zsh "$R"; run cmdk; tmux send-keys -t "$S" C-t C-t C-t; has "^T [x] ignored"; stop
+;;
+realhome)
 H=$REALHOME; C="real home"; start zsh "$R"; T=240 run cmdk 5; key C-g; has "^G [x] changed"; has "sub/inner.txt"; key C-g; key C-t; T=240 has "^T [x] ignored"; q secret.log; T=240 has "LOG"; stop
+esac
 echo "== leftovers in $TMPDIR"; sleep 1; ls "${TMPDIR:-/tmp}" | grep cmdk || echo none
 echo "== $fails failed"; [ $fails = 0 ]
