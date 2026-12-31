@@ -1,0 +1,17 @@
+name: Install from Homebrew (never merge)
+on:
+  push:
+    branches: [ kev-2183-brew-try ]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - run: |
+          brew install mieubrisse/cmdk/cmdk
+          brew info mieubrisse/cmdk/cmdk
+          brew test mieubrisse/cmdk/cmdk
+          which cmdk
+          cmdk list-files -o --toggles-dir "$(mktemp -d)" | head -1 | grep -F '^T [ ] ignored  ^G [ ] changed'
